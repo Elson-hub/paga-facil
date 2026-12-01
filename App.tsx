@@ -20,6 +20,8 @@ import CompraCartaoForm from './paginas/CompraCartaoForm'
 import Fatura from './paginas/Fatura'
 import TransferenciaForm from './paginas/TransferenciaForm'
 import TelaBloqueio from './componentes/TelaBloqueio'
+import OpenFinance from './paginas/OpenFinance'
+import RevisaoOpenFinance from './paginas/RevisaoOpenFinance'
 import { bloqueioAtivo } from './lib/bloqueio'
 
 /** Tempo em segundo plano depois do qual o app volta a pedir o Face ID. */
@@ -93,7 +95,8 @@ function Rotas() {
         <Route path="tags" element={<Tags />} />
         <Route path="aparencia" element={<Aparencia />} />
         <Route path="backup" element={<EmBreve titulo="Backup" quando="na fase 2" />} />
-        <Route path="open-finance" element={<EmBreve titulo="Open Finance" quando="na fase 2" />} />
+        <Route path="open-finance" element={<OpenFinance />} />
+        <Route path="open-finance/revisar" element={<RevisaoOpenFinance />} />
         <Route path="minha-conta" element={<MinhaConta />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
