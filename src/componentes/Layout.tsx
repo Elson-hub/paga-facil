@@ -42,7 +42,7 @@ export default function Layout() {
           <div className="menu-grupo">Ferramentas</div>
           <NavLink to="/aparencia"><IconPalette size={t} />Aparência</NavLink>
           <NavLink to="/backup"><IconCloudUpload size={t} />Backup<span className="selo">em breve</span></NavLink>
-          <NavLink to="/open-finance"><IconPlugConnected size={t} />Open Finance<span className="selo">em breve</span></NavLink>
+          <NavLink to="/open-finance"><IconPlugConnected size={t} />Open Finance</NavLink>
 
           <div className="menu-grupo">Conta</div>
           <NavLink to="/minha-conta"><IconUser size={t} />Minha conta</NavLink>
