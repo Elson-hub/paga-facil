@@ -115,6 +115,7 @@ export default function Home() {
 
   const pend = aba === 'despesa' ? resumo?.despesas : resumo?.receitas
   const rotulo = aba === 'despesa' ? 'despesas' : 'receitas'
+  const chaveMes = `${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, '0')}`
 
   return (
     <>
@@ -173,12 +174,14 @@ export default function Home() {
             <span className="nome">Contas<small>Previsto</small></span>
             <span className="valores">{reais(resumo?.saldoAtual ?? 0)}<small>{reais(resumo?.saldoPrevisto ?? 0)}</small></span>
           </div>
-          <div className="linha-resumo">
+          <div className="linha-resumo" role="button" tabIndex={0} style={{ cursor: 'pointer' }} aria-label="Ver receitas do mês"
+            onClick={() => ir(`/lancamentos?mes=${chaveMes}&tipo=receita&situacao=todas`)}>
             <span className="bolinha" style={{ background: 'var(--receita)' }}><IconPlus size={20} /></span>
             <span className="nome">Receitas<small>Previsto</small></span>
             <span className="valores">{reais(resumo?.receitas.feito ?? 0)}<small>{reais(resumo?.receitas.previsto ?? 0)}</small></span>
           </div>
-          <div className="linha-resumo">
+          <div className="linha-resumo" role="button" tabIndex={0} style={{ cursor: 'pointer' }} aria-label="Ver despesas do mês"
+            onClick={() => ir(`/lancamentos?mes=${chaveMes}&tipo=despesa&situacao=todas`)}>
             <span className="bolinha" style={{ background: 'var(--despesa)' }}><IconMinus size={20} /></span>
             <span className="nome">Despesas<small>Previsto</small></span>
             <span className="valores">{reais(resumo?.despesas.feito ?? 0)}<small>{reais(resumo?.despesas.previsto ?? 0)}</small></span>
