@@ -18,8 +18,10 @@ export default function Contas() {
   const ativas = (contas ?? []).filter(c => c.ativa)
   const inativas = (contas ?? []).filter(c => !c.ativa)
   const lista = verInativas ? inativas : ativas
-  const total = ativas.reduce((s, c) => s + c.saldo_atual, 0)
-  const totalCheque = ativas.reduce((s, c) => s + c.limite_cheque_especial, 0)
+  // Contas "não totalizar" e de investimento ficam fora do total.
+  const somam = ativas.filter(c => !c.nao_totalizar)
+  const total = somam.reduce((s, c) => s + c.saldo_atual, 0)
+  const totalCheque = somam.reduce((s, c) => s + c.limite_cheque_especial, 0)
 
   return (
     <>
@@ -59,6 +61,9 @@ export default function Contas() {
                     <span className="bolinha" style={{ background: cat.cor }}><IconBuildingBank size={20} /></span>
                     <span className="nome">{c.descricao}
                       <small>{cat.nome}{c.limite_cheque_especial > 0 ? ` · cheque especial ${reais(c.limite_cheque_especial)}` : ''}</small>
+                      {c.nao_totalizar && (
+                        <span className="marcadores"><span className="marcador">{c.investimento ? 'Investimento · fora do total' : 'Fora do total'}</span></span>
+                      )}
                     </span>
                     <span className={`valor ${c.saldo_atual < 0 ? 'negativo' : ''}`}>{reais(c.saldo_atual)}</span>
                     <IconChevronRight size={18} color="var(--texto-3)" />

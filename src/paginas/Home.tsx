@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase'
 import { reais, nomeDoMes, somarMeses } from '../lib/formato'
 import { estenderRecorrencias } from '../lib/lancamentos'
 import { comprasDoMes } from '../lib/compras'
+import { foraDosTotais } from '../lib/contas'
 
 interface Resumo {
   saldoInicial: number
@@ -28,37 +29,48 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 /**
  * Calcula os números da Home para o mês.
  * Receitas e despesas contam pelo vencimento; compras no cartão contam
- * no mês em que a fatura fecha.
+ * no mês em que a fatura fecha. Contas "não totalizar" e de investimento ficam fora.
  */
 async function carregarResumo(mes: Date): Promise<Resumo> {
   const inicio = iso(mes)
   const fim = iso(somarMeses(mes, 1))
 
   const [contas, efetivados, doMes, cartao, pagos, transf] = await Promise.all([
-    supabase.from('contas').select('saldo_inicial').eq('ativa', true),
-    supabase.from('lancamentos').select('tipo, valor, data_efetivacao')
+    supabase.from('contas').select('id, saldo_inicial, ativa, nao_totalizar, investimento'),
+    supabase.from('lancamentos').select('tipo, valor, data_efetivacao, conta_id')
       .eq('efetivado', true).in('tipo', ['receita', 'despesa']).lt('data_efetivacao', fim),
-    supabase.from('lancamentos').select('tipo, valor, efetivado')
+    supabase.from('lancamentos').select('tipo, valor, efetivado, conta_id')
       .in('tipo', ['receita', 'despesa']).gte('data_vencimento', inicio).lt('data_vencimento', fim),
     comprasDoMes(inicio),
-    supabase.from('pagamentos_fatura').select('valor, data').lt('data', fim),
-    supabase.from('transferencias').select('valor').gte('data', inicio).lt('data', fim)
+    supabase.from('pagamentos_fatura').select('valor, data, conta_id').lt('data', fim),
+    supabase.from('transferencias').select('valor, data, conta_origem_id, conta_destino_id').lt('data', fim)
   ])
 
-  const somaContas = (contas.data ?? []).reduce((s, c) => s + Number(c.saldo_inicial), 0)
+  // Contas marcadas "não totalizar" ou de investimento ficam fora de tudo aqui.
+  const fora = new Set((contas.data ?? []).filter(foraDosTotais).map(c => c.id as string))
+  const conta = (id: string | null) => !id || !fora.has(id)
+
+  const somaContas = (contas.data ?? []).filter(c => c.ativa && conta(c.id))
+    .reduce((s, c) => s + Number(c.saldo_inicial), 0)
   let antes = 0, noMes = 0
+  const lancar = (data: string, v: number) => { if (data < inicio) antes += v; else noMes += v }
   for (const l of efetivados.data ?? []) {
-    const v = l.tipo === 'receita' ? Number(l.valor) : -Number(l.valor)
-    if (l.data_efetivacao < inicio) antes += v; else noMes += v
+    if (conta(l.conta_id)) lancar(l.data_efetivacao, l.tipo === 'receita' ? Number(l.valor) : -Number(l.valor))
   }
   // Pagamentos de fatura saem da conta na data do pagamento.
-  for (const p of pagos.data ?? []) {
-    if (p.data < inicio) antes -= Number(p.valor); else noMes -= Number(p.valor)
+  for (const p of pagos.data ?? []) if (conta(p.conta_id)) lancar(p.data, -Number(p.valor))
+  // Transferência entre uma conta que soma e outra que não soma muda o total
+  // (ex.: aplicar no investimento tira o dinheiro do saldo).
+  for (const t of transf.data ?? []) {
+    const sai = conta(t.conta_origem_id), entra = conta(t.conta_destino_id)
+    if (sai && !entra) lancar(t.data, -Number(t.valor))
+    if (!sai && entra) lancar(t.data, Number(t.valor))
   }
 
   const r = { feito: 0, previsto: 0, pendentes: 0, totalPendente: 0 }
   const d = { feito: 0, previsto: 0, pendentes: 0, totalPendente: 0 }
   for (const l of doMes.data ?? []) {
+    if (!conta(l.conta_id)) continue
     const alvo = l.tipo === 'receita' ? r : d
     const v = Number(l.valor)
     alvo.previsto += v
@@ -73,6 +85,7 @@ async function carregarResumo(mes: Date): Promise<Resumo> {
     if (l.situacao !== 'paga' && l.situacao !== 'paga_parcial') faturas.aberto += l.valor
   }
 
+  const doMesTransf = (transf.data ?? []).filter(t => t.data >= inicio)
   const saldoInicial = somaContas + antes
   const saldoAtual = saldoInicial + noMes
   return {
@@ -80,10 +93,10 @@ async function carregarResumo(mes: Date): Promise<Resumo> {
     saldoPrevisto: saldoAtual + r.totalPendente - d.totalPendente - faturas.aberto,
     receitas: r, despesas: d, faturas,
     transferencias: {
-      total: (transf.data ?? []).reduce((s, t) => s + Number(t.valor), 0),
-      quantidade: (transf.data ?? []).length
+      total: doMesTransf.reduce((s, t) => s + Number(t.valor), 0),
+      quantidade: doMesTransf.length
     },
-    temContas: (contas.data ?? []).length > 0
+    temContas: (contas.data ?? []).some(c => c.ativa)
   }
 }
 
@@ -179,7 +192,7 @@ export default function Home() {
             onClick={() => ir(`/lancamentos?mes=${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, '0')}&tipo=todos&situacao=todas`)}>
             <span className="bolinha" style={{ background: '#E5A50A' }}><IconArrowsExchange size={20} /></span>
             <span className="nome">Transferências entre contas
-              <small>{resumo?.transferencias.quantidade ? `${resumo.transferencias.quantidade} no mês · não alteram o saldo total` : 'Nenhuma no mês'}</small>
+              <small>{resumo?.transferencias.quantidade ? `${resumo.transferencias.quantidade} no mês` : 'Nenhuma no mês'}</small>
             </span>
             <span className="valores">{reais(resumo?.transferencias.total ?? 0)}</span>
           </div>

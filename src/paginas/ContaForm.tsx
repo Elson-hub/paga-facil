@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { IconArrowLeft } from '@tabler/icons-react'
 import Topo from '../componentes/Topo'
 import CampoValor from '../componentes/CampoValor'
@@ -10,19 +10,23 @@ export default function ContaForm() {
   const { id } = useParams()
   const nova = !id
   const ir = useNavigate()
+  const [parametros] = useSearchParams()
+  const veioDeInvestimentos = parametros.get('investimento') === '1'
 
   const [descricao, setDescricao] = useState('')
-  const [tipo, setTipo] = useState<CategoriaConta>('corrente')
+  const [tipo, setTipo] = useState<CategoriaConta>(veioDeInvestimentos ? 'investimento' : 'corrente')
   const [saldo, setSaldo] = useState(0)
   const [cheque, setCheque] = useState(0)
   const [ativa, setAtiva] = useState(true)
+  const [naoTotalizar, setNaoTotalizar] = useState(veioDeInvestimentos)
+  const [investimento, setInvestimento] = useState(veioDeInvestimentos)
   const [carregando, setCarregando] = useState(!nova)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
 
   useEffect(() => {
     if (nova) return
-    supabase.from('contas').select('descricao, tipo, saldo_inicial, limite_cheque_especial, ativa').eq('id', id).single()
+    supabase.from('contas').select('descricao, tipo, saldo_inicial, limite_cheque_especial, ativa, nao_totalizar, investimento').eq('id', id).single()
       .then(({ data, error }) => {
         if (error || !data) { setErro('Conta não encontrada.'); setCarregando(false); return }
         setDescricao(data.descricao)
@@ -30,6 +34,8 @@ export default function ContaForm() {
         setSaldo(Number(data.saldo_inicial))
         setCheque(Number(data.limite_cheque_especial))
         setAtiva(data.ativa)
+        setInvestimento(!!data.investimento)
+        setNaoTotalizar(!!data.nao_totalizar || !!data.investimento)
         setCarregando(false)
       })
   }, [id, nova])
@@ -38,13 +44,19 @@ export default function ContaForm() {
     e.preventDefault()
     if (!descricao.trim()) return setErro('Informe a descrição da conta.')
     setErro(''); setSalvando(true)
-    const dados = { descricao: descricao.trim(), tipo, saldo_inicial: saldo, limite_cheque_especial: cheque, ativa }
+    const dados = {
+      descricao: descricao.trim(), tipo, saldo_inicial: saldo, limite_cheque_especial: cheque, ativa,
+      investimento, nao_totalizar: naoTotalizar || investimento
+    }
     const { error } = nova
       ? await supabase.from('contas').insert(dados)
       : await supabase.from('contas').update(dados).eq('id', id)
     setSalvando(false)
-    if (error) return setErro('Não foi possível salvar. Verifique sua conexão e tente de novo.')
-    ir('/contas', { replace: true })
+    if (error) {
+      if (/nao_totalizar|investimento/.test(error.message)) return setErro('Falta rodar no Supabase o arquivo supabase/010_contas_totalizar_investimento.sql.')
+      return setErro('Não foi possível salvar. Verifique sua conexão e tente de novo.')
+    }
+    ir(investimento ? '/investimentos' : '/contas', { replace: true })
   }
 
   async function excluir() {
@@ -82,7 +94,12 @@ export default function ContaForm() {
 
             <div className="campo">
               <label htmlFor="tipo">Categoria</label>
-              <select id="tipo" value={tipo} onChange={e => setTipo(e.target.value as CategoriaConta)}>
+              <select id="tipo" value={tipo} onChange={e => {
+                const novo = e.target.value as CategoriaConta
+                setTipo(novo)
+                // Ao cadastrar, a categoria "Investimento" já liga a opção de investimento.
+                if (nova && novo === 'investimento') { setInvestimento(true); setNaoTotalizar(true) }
+              }}>
                 {CATEGORIAS_CONTA.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </div>
@@ -92,6 +109,27 @@ export default function ContaForm() {
 
             <CampoValor id="cheque" rotulo="Cheque especial" valor={cheque} onChange={setCheque}
               ajuda="Limite do cheque especial. Deixe 0,00 se a conta não tiver." />
+
+            <div className="campo">
+              <label className="interruptor linha-interruptor">
+                <span>Conta de investimento</span>
+                <input type="checkbox" role="switch" checked={investimento}
+                  onChange={e => { setInvestimento(e.target.checked); if (e.target.checked) setNaoTotalizar(true) }} />
+              </label>
+              <small className="ajuda">O saldo desta conta aparece em <b>Investimentos</b>, no menu, e fica fora dos totais da Início.</small>
+            </div>
+
+            <div className="campo">
+              <label className="interruptor linha-interruptor">
+                <span>Não totalizar</span>
+                <input type="checkbox" role="switch" checked={naoTotalizar || investimento} disabled={investimento}
+                  onChange={e => setNaoTotalizar(e.target.checked)} />
+              </label>
+              <small className="ajuda">
+                {investimento ? 'Conta de investimento nunca entra nos totais.'
+                  : 'O saldo, as receitas e as despesas desta conta não entram nos saldos nem nos gráficos da Início.'}
+              </small>
+            </div>
 
             {!nova && (
               <label className="interruptor">

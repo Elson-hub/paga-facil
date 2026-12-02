@@ -4,6 +4,7 @@ import { reais } from '../lib/formato'
 import { paraIso } from '../lib/datas'
 import { somarMeses } from '../lib/formato'
 import { comprasDoMes } from '../lib/compras'
+import { contasForaDosTotais } from '../lib/contas'
 
 interface Linha { tipo: string; valor: number; categoria_id: string | null }
 interface Cat { id: string; nome: string; cor: string | null; categoria_pai_id: string | null }
@@ -54,14 +55,16 @@ export default function GraficosHome({ mes }: { mes: Date }) {
     // Receitas e despesas que vencem no mês + compras no cartão das faturas que fecham no mês.
     // O "Saldo da fatura anterior" fica de fora para não contar o mesmo gasto duas vezes.
     Promise.all([
-      supabase.from('lancamentos').select('tipo, valor, categoria_id')
+      supabase.from('lancamentos').select('tipo, valor, categoria_id, conta_id')
         .in('tipo', ['receita', 'despesa'])
         .gte('data_vencimento', paraIso(mes)).lt('data_vencimento', paraIso(somarMeses(mes, 1))),
-      comprasDoMes(paraIso(mes))
-    ]).then(([contas, cartao]) => {
+      comprasDoMes(paraIso(mes)),
+      contasForaDosTotais()
+    ]).then(([contas, cartao, fora]) => {
       if (!vivo) return
       setLinhas([
-        ...((contas.data ?? []) as Linha[]).map(l => ({ tipo: l.tipo, valor: Number(l.valor), categoria_id: l.categoria_id })),
+        ...((contas.data ?? []) as (Linha & { conta_id: string | null })[])
+          .filter(l => !l.conta_id || !fora.has(l.conta_id)).map(l => ({ tipo: l.tipo, valor: Number(l.valor), categoria_id: l.categoria_id })),
         ...cartao.filter(l => !l.pagamento_origem_id)
           .map(l => ({ tipo: 'despesa_cartao', valor: l.valor, categoria_id: l.categoria_id }))
       ])

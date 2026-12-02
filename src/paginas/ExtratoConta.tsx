@@ -46,7 +46,7 @@ export default function ExtratoConta() {
   const [ate, setAte] = useState(parametros.get('ate') || hojeIso())
   const [inicio, fim] = intervalo(periodo, de, ate)
 
-  const [conta, setConta] = useState<{ descricao: string; saldo_inicial: number } | null>(null)
+  const [conta, setConta] = useState<{ descricao: string; saldo_inicial: number; investimento: boolean } | null>(null)
   const [movs, setMovs] = useState<Mov[] | null>(null)
   const [saldoAnterior, setSaldoAnterior] = useState(0)
   const [erro, setErro] = useState('')
@@ -58,7 +58,7 @@ export default function ExtratoConta() {
     const ateFim = umDia(fim, 1) // fim exclusivo
     ;(async () => {
       const [c, lanc, transf, pagos, cats, contas] = await Promise.all([
-        supabase.from('contas').select('descricao, saldo_inicial').eq('id', id).single(),
+        supabase.from('contas').select('*').eq('id', id).single(),
         supabase.from('lancamentos').select('id, tipo, descricao, valor, data_efetivacao, categoria_id')
           .eq('conta_id', id).eq('efetivado', true).in('tipo', ['receita', 'despesa']).lt('data_efetivacao', ateFim),
         supabase.from('transferencias').select('id, descricao, valor, data, conta_origem_id, conta_destino_id')
@@ -107,7 +107,7 @@ export default function ExtratoConta() {
         })
       }
       if (!vivo) return
-      setConta({ descricao: c.data.descricao, saldo_inicial: Number(c.data.saldo_inicial) })
+      setConta({ descricao: c.data.descricao, saldo_inicial: Number(c.data.saldo_inicial), investimento: !!c.data.investimento })
       setSaldoAnterior(anterior)
       setMovs(lista)
     })().catch(() => vivo && setErro('Não foi possível carregar o extrato.'))
@@ -144,7 +144,7 @@ export default function ExtratoConta() {
     setParametros({ p: 'outro', de: campo === 'de' ? valor : de, ate: campo === 'ate' ? valor : ate }, { replace: true })
   }
 
-  const voltar = <button className="icone-btn" aria-label="Voltar" onClick={() => ir('/contas')}><IconArrowLeft size={22} /></button>
+  const voltar = <button className="icone-btn" aria-label="Voltar" onClick={() => ir(conta?.investimento ? '/investimentos' : '/contas')}><IconArrowLeft size={22} /></button>
   const editar = <button className="icone-btn" aria-label="Editar conta" onClick={() => ir(`/contas/${id}`)}><IconPencil size={22} /></button>
   const OPCOES: [Periodo, string][] = [['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias'], ['mes', 'Este mês'], ['outro', 'Escolher']]
 

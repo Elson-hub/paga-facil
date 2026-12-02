@@ -10,6 +10,7 @@ import EmBreve from './paginas/EmBreve'
 import Contas from './paginas/Contas'
 import ContaForm from './paginas/ContaForm'
 import ExtratoConta from './paginas/ExtratoConta'
+import Investimentos from './paginas/Investimentos'
 import Categorias from './paginas/Categorias'
 import CategoriaForm from './paginas/CategoriaForm'
 import Cartoes from './paginas/Cartoes'
@@ -91,6 +92,7 @@ function Rotas() {
         <Route path="contas/nova" element={<ContaForm />} />
         <Route path="contas/:id" element={<ContaForm />} />
         <Route path="contas/:id/extrato" element={<ExtratoConta />} />
+        <Route path="investimentos" element={<Investimentos />} />
         <Route path="cartoes" element={<Cartoes />} />
         <Route path="cartoes/novo" element={<CartaoForm />} />
         <Route path="cartoes/:id" element={<CartaoForm />} />

@@ -20,6 +20,10 @@ export interface Conta {
   saldo_inicial: number
   limite_cheque_especial: number
   ativa: boolean
+  /** Não entra nos saldos da Home nem nos gráficos. */
+  nao_totalizar: boolean
+  /** Aparece em Investimentos (e também não entra nos totais). */
+  investimento: boolean
 }
 
 export interface ContaComSaldo extends Conta {
@@ -32,7 +36,7 @@ export interface ContaComSaldo extends Conta {
  */
 export async function listarContas(): Promise<ContaComSaldo[]> {
   const [contas, lanc, transf, pagos] = await Promise.all([
-    supabase.from('contas').select('id, descricao, tipo, saldo_inicial, limite_cheque_especial, ativa').order('descricao'),
+    supabase.from('contas').select('id, descricao, tipo, saldo_inicial, limite_cheque_especial, ativa, nao_totalizar, investimento').order('descricao'),
     supabase.from('lancamentos').select('conta_id, tipo, valor').eq('efetivado', true).not('conta_id', 'is', null),
     supabase.from('transferencias').select('conta_origem_id, conta_destino_id, valor'),
     supabase.from('pagamentos_fatura').select('conta_id, valor')
@@ -49,6 +53,8 @@ export async function listarContas(): Promise<ContaComSaldo[]> {
     ...c,
     saldo_inicial: Number(c.saldo_inicial),
     limite_cheque_especial: Number(c.limite_cheque_especial),
+    nao_totalizar: !!c.nao_totalizar || !!c.investimento,
+    investimento: !!c.investimento,
     saldo_atual: Number(c.saldo_inicial) + (mov.get(c.id) ?? 0)
   })) as ContaComSaldo[]
 }
@@ -63,4 +69,14 @@ export async function contaEmUso(id: string): Promise<boolean> {
     contar(supabase.from('cartoes').select('id', { count: 'exact', head: true }).eq('conta_pagamento_id', id))
   ])
   return totais.some(n => n > 0)
+}
+
+/** True se a conta fica fora dos totais (marcada "não totalizar" ou investimento). */
+export const foraDosTotais = (c: { nao_totalizar?: boolean | null; investimento?: boolean | null }) =>
+  !!c.nao_totalizar || !!c.investimento
+
+/** Ids das contas que ficam fora dos totais da Home e dos gráficos. */
+export async function contasForaDosTotais(): Promise<Set<string>> {
+  const { data } = await supabase.from('contas').select('id, nao_totalizar, investimento')
+  return new Set((data ?? []).filter(foraDosTotais).map(c => c.id as string))
 }

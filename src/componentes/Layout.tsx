@@ -2,7 +2,7 @@ import { createContext, useContext, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   IconHome, IconList, IconCategory, IconBuildingBank, IconCreditCard, IconTag,
-  IconPalette, IconCloudUpload, IconPlugConnected, IconUser, IconLogout
+  IconPalette, IconCloudUpload, IconPlugConnected, IconUser, IconLogout, IconPigMoney
 } from '@tabler/icons-react'
 import { useAuth } from '../lib/auth'
 import Avatar from './Avatar'
@@ -36,6 +36,7 @@ export default function Layout() {
           <div className="menu-grupo">Cadastros</div>
           <NavLink to="/categorias"><IconCategory size={t} />Categorias</NavLink>
           <NavLink to="/contas"><IconBuildingBank size={t} />Contas bancárias</NavLink>
+          <NavLink to="/investimentos"><IconPigMoney size={t} />Investimentos</NavLink>
           <NavLink to="/cartoes"><IconCreditCard size={t} />Cartões de crédito</NavLink>
           <NavLink to="/tags"><IconTag size={t} />Tags</NavLink>
 
