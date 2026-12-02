@@ -4,6 +4,7 @@ import { IconPlugConnected, IconRefresh, IconTrash, IconKey, IconBuildingBank, I
 import Topo from '../componentes/Topo'
 import { supabase } from '../lib/supabase'
 import { reais } from '../lib/formato'
+import { dataBr, hojeIso, paraIso } from '../lib/datas'
 import {
   chamar, statusCredencial, salvarCredencial, removerCredencial, listarConexoes, listarContasBanco,
   ligarContaBanco, contarPendentes, abrirPluggyConnect, type StatusCredencial, type Conexao, type ContaBanco
@@ -33,6 +34,7 @@ export default function OpenFinance() {
   const [pendentes, setPendentes] = useState(0)
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
+  const [desde, setDesde] = useState('')
 
   async function carregar() {
     try { setCred(await statusCredencial()) } catch { setCred(null); setMsg({ ok: false, texto: 'Rode o SQL 009_open_finance.sql no Supabase para liberar esta tela.' }) }
@@ -71,6 +73,7 @@ export default function OpenFinance() {
 
   const conectar = (itemId?: string) => executar(itemId ? `recon-${itemId}` : 'conectar', async () => {
     const { connectToken } = await chamar<{ connectToken: string }>('connect-token', itemId ? { itemId } : {})
+    if (!connectToken) throw new Error('A Pluggy não devolveu o token de conexão. Tente de novo em instantes.')
     const novoItem = await abrirPluggyConnect(connectToken)
     if (!novoItem) return
     const { contas: n } = await chamar<{ contas: number }>('registrar-item', { itemId: novoItem })
@@ -79,8 +82,9 @@ export default function OpenFinance() {
   })
 
   const sincronizar = () => executar('sincronizar', async () => {
+    if (desde && (desde < limiteMin || desde > hoje)) throw new Error('Escolha uma data dentro dos últimos 90 dias.')
     await chamar('atualizar-contas')
-    const { novas } = await chamar<{ novas: number }>('sincronizar')
+    const { novas } = await chamar<{ novas: number }>('sincronizar', desde ? { desde } : {})
     await carregar()
     return novas > 0 ? `${novas} transação(ões) nova(s) para revisar.` : 'Nenhuma transação nova.'
   })
@@ -94,6 +98,8 @@ export default function OpenFinance() {
   })
 
   const configurado = !!cred?.configurado
+  const hoje = hojeIso()
+  const limiteMin = (() => { const d = new Date(); d.setDate(d.getDate() - 90); return paraIso(d) })()
   const ligadas = contasBanco.filter(c => c.conta_id || c.cartao_id).length
 
   return (
@@ -200,7 +206,20 @@ export default function OpenFinance() {
         {/* 4. Buscar transações */}
         <section className="cartao formulario">
           <div className="titulo-passo"><span className="passo">4</span><h2>Trazer transações</h2></div>
-          <p className="aviso">Busca as transações das contas ligadas (na primeira vez, dos últimos 90 dias). O Meu Pluggy atualiza os dados dos bancos uma vez por dia.</p>
+          <p className="aviso">Busca as transações das contas ligadas. O Meu Pluggy atualiza os dados dos bancos uma vez por dia.</p>
+          <div className="campo">
+            <label htmlFor="desde">Trazer a partir de</label>
+            <div className="linha-com-mais">
+              <input id="desde" type="date" value={desde} min={limiteMin} max={hoje}
+                onChange={e => setDesde(e.target.value)} style={{ flex: 1 }} />
+              {desde && <button type="button" className="btn" onClick={() => setDesde('')}>Limpar</button>}
+            </div>
+            <small className="ajuda">
+              {desde
+                ? `Vai trazer as transações de ${dataBr(desde)} até hoje. As que já vieram antes não se repetem.`
+                : 'Em branco: na primeira vez traz os últimos 90 dias; depois, só o que é novo.'}
+            </small>
+          </div>
           <button className="btn btn-principal btn-bloco" disabled={!configurado || ligadas === 0 || !!ocupado} onClick={sincronizar}>
             <IconRefresh size={18} />{ocupado === 'sincronizar' ? 'Buscando…' : 'Buscar transações agora'}
           </button>

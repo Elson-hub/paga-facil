@@ -25,6 +25,10 @@ export async function chamar<T = Record<string, unknown>>(acao: string, extra: R
     throw new Error(msg)
   }
   if (data?.erro) throw new Error(data.erro)
+  // Confere se quem respondeu é mesmo o serviço do Paga Fácil (e não o exemplo do Supabase).
+  if (data?.servico !== 'paga-facil-open-finance') {
+    throw new Error('O serviço "open-finance" no Supabase não está com o código do Paga Fácil. Abra Edge Functions → open-finance, troque todo o código pelo arquivo supabase/functions/open-finance/index.ts e clique em Deploy.')
+  }
   return data as T
 }
 
