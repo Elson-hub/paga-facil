@@ -65,7 +65,7 @@ export default function ContaForm() {
   }
 
   const voltar = (
-    <button className="icone-btn" aria-label="Voltar" onClick={() => ir('/contas')}><IconArrowLeft size={22} /></button>
+    <button className="icone-btn" aria-label="Voltar" onClick={() => ir(id ? `/contas/${id}/extrato` : '/contas')}><IconArrowLeft size={22} /></button>
   )
 
   return (

@@ -218,3 +218,22 @@ export async function carregarFatura(cartaoId: string, mesReferencia: string) {
   })
   return { fatura: { ...fatura, valor_pago: Number(fatura.valor_pago) } as Fatura, itens }
 }
+
+export interface CompraDoMes { valor: number; categoria_id: string | null; pagamento_origem_id: string | null; situacao: string }
+
+/**
+ * Compras no cartão das faturas que FECHAM no mês (mes_referencia = mês do fechamento).
+ * Ex.: compra em 20/11 numa fatura que fecha em 05/12 conta em dezembro.
+ */
+export async function comprasDoMes(inicioMes: string): Promise<CompraDoMes[]> {
+  const { data: faturas, error } = await supabase.from('faturas').select('id, situacao').eq('mes_referencia', inicioMes)
+  if (error) throw error
+  if (!faturas?.length) return []
+  const situacao = new Map(faturas.map(f => [f.id, f.situacao] as [string, string]))
+  const { data } = await supabase.from('lancamentos').select('valor, categoria_id, pagamento_origem_id, fatura_id')
+    .eq('tipo', 'despesa_cartao').in('fatura_id', [...situacao.keys()])
+  return (data ?? []).map(l => ({
+    valor: Number(l.valor), categoria_id: l.categoria_id, pagamento_origem_id: l.pagamento_origem_id,
+    situacao: situacao.get(l.fatura_id) ?? 'aberta'
+  }))
+}

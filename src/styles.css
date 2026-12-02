@@ -542,3 +542,11 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .item-revisao-topo .valor { font-weight: 700; white-space: nowrap; }
 .item-revisao-acoes { display: flex; gap: 8px; justify-content: flex-end; }
 .item-revisao-acoes .btn { height: 38px; padding: 0 14px; font-size: 14px; }
+
+/* Extrato da conta */
+.extrato-totais { flex-wrap: wrap; gap: 10px 4px; }
+.extrato-totais > div { flex: 1 1 22%; min-width: 72px; }
+.extrato-totais strong { font-size: 15px; }
+.dia-extrato { display: flex; justify-content: space-between; gap: 8px; }
+.dia-extrato span:last-child { text-transform: none; font-weight: 500; }
+.filtros .segmentos button { padding: 0 2px; }

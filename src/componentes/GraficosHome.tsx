@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { reais } from '../lib/formato'
 import { paraIso } from '../lib/datas'
 import { somarMeses } from '../lib/formato'
+import { comprasDoMes } from '../lib/compras'
 
 interface Linha { tipo: string; valor: number; categoria_id: string | null }
 interface Cat { id: string; nome: string; cor: string | null; categoria_pai_id: string | null }
@@ -50,16 +51,21 @@ export default function GraficosHome({ mes }: { mes: Date }) {
   useEffect(() => {
     let vivo = true
     setLinhas(null)
-    // Tudo que vence no mês: receitas, despesas e compras no cartão (pela fatura).
+    // Receitas e despesas que vencem no mês + compras no cartão das faturas que fecham no mês.
     // O "Saldo da fatura anterior" fica de fora para não contar o mesmo gasto duas vezes.
-    supabase.from('lancamentos').select('tipo, valor, categoria_id, pagamento_origem_id')
-      .gte('data_vencimento', paraIso(mes)).lt('data_vencimento', paraIso(somarMeses(mes, 1)))
-      .then(({ data }) => {
-        if (!vivo) return
-        setLinhas(((data ?? []) as unknown as (Linha & { pagamento_origem_id: string | null })[])
-          .filter(l => !l.pagamento_origem_id)
-          .map(l => ({ tipo: l.tipo, valor: Number(l.valor), categoria_id: l.categoria_id })))
-      })
+    Promise.all([
+      supabase.from('lancamentos').select('tipo, valor, categoria_id')
+        .in('tipo', ['receita', 'despesa'])
+        .gte('data_vencimento', paraIso(mes)).lt('data_vencimento', paraIso(somarMeses(mes, 1))),
+      comprasDoMes(paraIso(mes))
+    ]).then(([contas, cartao]) => {
+      if (!vivo) return
+      setLinhas([
+        ...((contas.data ?? []) as Linha[]).map(l => ({ tipo: l.tipo, valor: Number(l.valor), categoria_id: l.categoria_id })),
+        ...cartao.filter(l => !l.pagamento_origem_id)
+          .map(l => ({ tipo: 'despesa_cartao', valor: l.valor, categoria_id: l.categoria_id }))
+      ])
+    }).catch(() => vivo && setLinhas([]))
     return () => { vivo = false }
   }, [mes])
 
@@ -107,7 +113,7 @@ export default function GraficosHome({ mes }: { mes: Date }) {
             </ul>
           </div>
         )}
-        <small className="ajuda">Tudo que vence no mês, pago ou não. Compras no cartão entram pela fatura.</small>
+        <small className="ajuda">Receitas e despesas que vencem no mês, pagas ou não. Compras no cartão entram no mês em que a fatura fecha.</small>
       </section>
 
       <section className="cartao">

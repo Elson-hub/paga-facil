@@ -10,6 +10,7 @@ import GraficosHome from '../componentes/GraficosHome'
 import { supabase } from '../lib/supabase'
 import { reais, nomeDoMes, somarMeses } from '../lib/formato'
 import { estenderRecorrencias } from '../lib/lancamentos'
+import { comprasDoMes } from '../lib/compras'
 
 interface Resumo {
   saldoInicial: number
@@ -26,8 +27,8 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 /**
  * Calcula os números da Home para o mês.
- * Nesta primeira versão considera contas, receitas e despesas; cartões,
- * faturas e transferências entram nas próximas entregas.
+ * Receitas e despesas contam pelo vencimento; compras no cartão contam
+ * no mês em que a fatura fecha.
  */
 async function carregarResumo(mes: Date): Promise<Resumo> {
   const inicio = iso(mes)
@@ -39,8 +40,7 @@ async function carregarResumo(mes: Date): Promise<Resumo> {
       .eq('efetivado', true).in('tipo', ['receita', 'despesa']).lt('data_efetivacao', fim),
     supabase.from('lancamentos').select('tipo, valor, efetivado')
       .in('tipo', ['receita', 'despesa']).gte('data_vencimento', inicio).lt('data_vencimento', fim),
-    supabase.from('lancamentos').select('valor, fatura:faturas(situacao)')
-      .eq('tipo', 'despesa_cartao').gte('data_vencimento', inicio).lt('data_vencimento', fim),
+    comprasDoMes(inicio),
     supabase.from('pagamentos_fatura').select('valor, data').lt('data', fim),
     supabase.from('transferencias').select('valor').gte('data', inicio).lt('data', fim)
   ])
@@ -66,13 +66,11 @@ async function carregarResumo(mes: Date): Promise<Resumo> {
     else { alvo.pendentes++; alvo.totalPendente += v }
   }
 
-  // Faturas de cartão que vencem no mês e ainda não foram pagas.
+  // Faturas de cartão que FECHAM no mês (a compra conta no mês do fechamento).
   const faturas = { total: 0, aberto: 0 }
-  for (const l of (cartao.data ?? []) as unknown as { valor: number; fatura: unknown }[]) {
-    // A fatura ligada pode vir como item ou como lista de um item.
-    const f = (Array.isArray(l.fatura) ? l.fatura[0] : l.fatura) as { situacao?: string } | null
-    faturas.total += Number(l.valor)
-    if (f?.situacao !== 'paga' && f?.situacao !== 'paga_parcial') faturas.aberto += Number(l.valor)
+  for (const l of cartao) {
+    faturas.total += l.valor
+    if (l.situacao !== 'paga' && l.situacao !== 'paga_parcial') faturas.aberto += l.valor
   }
 
   const saldoInicial = somaContas + antes

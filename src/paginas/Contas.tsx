@@ -55,7 +55,7 @@ export default function Contas() {
               {lista.map(c => {
                 const cat = categoriaConta(c.tipo)
                 return (
-                  <button key={c.id} className="item-lista" onClick={() => ir(`/contas/${c.id}`)}>
+                  <button key={c.id} className="item-lista" onClick={() => ir(`/contas/${c.id}/extrato`)}>
                     <span className="bolinha" style={{ background: cat.cor }}><IconBuildingBank size={20} /></span>
                     <span className="nome">{c.descricao}
                       <small>{cat.nome}{c.limite_cheque_especial > 0 ? ` · cheque especial ${reais(c.limite_cheque_especial)}` : ''}</small>
