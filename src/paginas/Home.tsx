@@ -169,7 +169,8 @@ export default function Home() {
 
         <section className="cartao">
           <h2>Visão geral</h2>
-          <div className="linha-resumo">
+          <div className="linha-resumo" role="button" tabIndex={0} style={{ cursor: 'pointer' }} aria-label="Ver contas bancárias"
+            onClick={() => ir('/contas')}>
             <span className="bolinha" style={{ background: 'var(--principal)' }}><IconBuildingBank size={20} /></span>
             <span className="nome">Contas<small>Previsto</small></span>
             <span className="valores">{reais(resumo?.saldoAtual ?? 0)}<small>{reais(resumo?.saldoPrevisto ?? 0)}</small></span>
