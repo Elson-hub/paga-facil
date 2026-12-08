@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   IconChevronLeft, IconChevronRight, IconBuildingBank, IconPlus, IconMinus,
-  IconArrowsExchange, IconReceipt, IconCreditCard
+  IconArrowsExchange, IconReceipt, IconCreditCard, IconPlugConnected
 } from '@tabler/icons-react'
 import Topo from '../componentes/Topo'
 import BotaoMais from '../componentes/BotaoMais'
@@ -12,6 +12,7 @@ import { reais, nomeDoMes, somarMeses } from '../lib/formato'
 import { estenderRecorrencias } from '../lib/lancamentos'
 import { comprasDoMes } from '../lib/compras'
 import { foraDosTotais } from '../lib/contas'
+import { contarPendentes } from '../lib/openFinance'
 
 interface Resumo {
   saldoInicial: number
@@ -104,6 +105,9 @@ export default function Home() {
   const [mes, setMes] = useState(() => somarMeses(new Date(), 0))
   const [aba, setAba] = useState<'despesa' | 'receita'>('despesa')
   const [resumo, setResumo] = useState<Resumo | null>(null)
+  const [doBanco, setDoBanco] = useState(0)
+  // Transações do Open Finance esperando autorização.
+  useEffect(() => { contarPendentes().then(setDoBanco).catch(() => setDoBanco(0)) }, [])
   const ir = useNavigate()
 
   useEffect(() => {
@@ -138,6 +142,15 @@ export default function Home() {
             <div><div className="valor">{resumo ? reais(resumo.saldoPrevisto) : '…'}</div><small>Previsto</small></div>
           </div>
         </section>
+
+        {doBanco > 0 && (
+          <button className="cartao aviso-banco" onClick={() => ir('/open-finance/revisar')}>
+            <span className="bolinha" style={{ background: 'var(--principal)' }}><IconPlugConnected size={20} /></span>
+            <span className="nome">{doBanco} transaç{doBanco === 1 ? 'ão' : 'ões'} do banco para revisar
+              <small>Toque para lançar, vincular ou ignorar</small></span>
+            <IconChevronRight size={20} />
+          </button>
+        )}
 
         {resumo && !resumo.temContas && (
           <section className="cartao vazio">

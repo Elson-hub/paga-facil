@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { IconPlugConnected, IconRefresh, IconTrash, IconKey, IconBuildingBank, IconCreditCard, IconChecks } from '@tabler/icons-react'
+import { IconPlugConnected, IconRefresh, IconTrash, IconKey, IconBuildingBank, IconCreditCard, IconChecks, IconClock } from '@tabler/icons-react'
 import Topo from '../componentes/Topo'
 import { supabase } from '../lib/supabase'
 import { reais } from '../lib/formato'
 import { dataBr, hojeIso, paraIso } from '../lib/datas'
 import {
   chamar, statusCredencial, salvarCredencial, removerCredencial, listarConexoes, listarContasBanco,
-  ligarContaBanco, contarPendentes, abrirPluggyConnect, type StatusCredencial, type Conexao, type ContaBanco
+  ligarContaBanco, contarPendentes, abrirPluggyConnect, lerAgenda, salvarAgenda,
+  type StatusCredencial, type Conexao, type ContaBanco, type Agenda
 } from '../lib/openFinance'
 
 const SITUACOES: Record<string, { texto: string; ok: boolean }> = {
@@ -35,6 +36,7 @@ export default function OpenFinance() {
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
   const [desde, setDesde] = useState('')
+  const [agenda, setAgenda] = useState<Agenda | null | undefined>(undefined)
 
   async function carregar() {
     try { setCred(await statusCredencial()) } catch { setCred(null); setMsg({ ok: false, texto: 'Rode o SQL 009_open_finance.sql no Supabase para liberar esta tela.' }) }
@@ -44,6 +46,8 @@ export default function OpenFinance() {
       supabase.from('cartoes').select('id, nome').eq('ativo', true).order('nome')
     ])
     setConexoes(cx); setContasBanco(cb); setPendentes(pd)
+    try { setAgenda((await lerAgenda()) ?? { ativo: false, hora: 7, ultima_execucao: null, ultimo_resultado: null }) }
+    catch { setAgenda(null) }
     setContas(ct.data ?? []); setCartoes(cc.data ?? [])
   }
   useEffect(() => { carregar() }, [])
@@ -87,6 +91,12 @@ export default function OpenFinance() {
     const { novas } = await chamar<{ novas: number }>('sincronizar', desde ? { desde } : {})
     await carregar()
     return novas > 0 ? `${novas} transação(ões) nova(s) para revisar.` : 'Nenhuma transação nova.'
+  })
+
+  const mudarAgenda = (ativo: boolean, hora: number) => executar('agenda', async () => {
+    await salvarAgenda(ativo, hora)
+    setAgenda(a => ({ ultima_execucao: null, ultimo_resultado: null, ...a, ativo, hora }))
+    return ativo ? `Busca automática ligada: todo dia a partir das ${String(hora).padStart(2, '0')}:00.` : 'Busca automática desligada.'
   })
 
   const ligar = (c: ContaBanco, valor: string) => executar(`ligar-${c.id}`, async () => {
@@ -217,7 +227,7 @@ export default function OpenFinance() {
             <small className="ajuda">
               {desde
                 ? `Vai trazer as transações de ${dataBr(desde)} até hoje. As que já vieram antes não se repetem.`
-                : 'Em branco: na primeira vez traz os últimos 90 dias; depois, só o que é novo.'}
+                : 'Em branco: na primeira vez traz os últimos 90 dias; depois, a partir da última leitura.'}
             </small>
           </div>
           <button className="btn btn-principal btn-bloco" disabled={!configurado || ligadas === 0 || !!ocupado} onClick={sincronizar}>
@@ -227,6 +237,38 @@ export default function OpenFinance() {
           <button className="btn btn-bloco" onClick={() => ir('/open-finance/revisar')} disabled={pendentes === 0}>
             <IconChecks size={18} />Revisar transações {pendentes > 0 && <span className="contador">{pendentes}</span>}
           </button>
+        </section>
+
+        {/* 5. Busca automática */}
+        <section className="cartao formulario">
+          <div className="titulo-passo"><span className="passo">5</span><h2>Busca automática</h2></div>
+          {agenda === undefined ? <p className="aviso">Carregando…</p> : agenda === null ? (
+            <p className="caixa-aviso erro">Rode no Supabase o arquivo <b>supabase/011_open_finance_agendamento.sql</b> para liberar a busca automática.</p>
+          ) : (
+            <>
+              <label className="interruptor linha-interruptor">
+                <span>Buscar sozinho todo dia</span>
+                <input type="checkbox" role="switch" checked={agenda.ativo} disabled={!configurado || !!ocupado}
+                  onChange={e => mudarAgenda(e.target.checked, agenda.hora)} />
+              </label>
+              <div className="campo">
+                <label htmlFor="hora">Horário</label>
+                <select id="hora" value={agenda.hora} disabled={!configurado || !!ocupado}
+                  onChange={e => mudarAgenda(agenda.ativo, Number(e.target.value))}>
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+                </select>
+                <small className="ajuda">
+                  O app busca a partir da última leitura e deixa as transações em <b>Revisar transações</b>,
+                  esperando você autorizar. Pode atrasar até 15 minutos. O Meu Pluggy atualiza os bancos uma vez
+                  por dia, então escolha um horário da manhã.
+                </small>
+              </div>
+              <p className="destaque-info" style={{ margin: 0 }}>
+                <IconClock size={16} style={{ verticalAlign: '-3px' }} /> Última busca automática:{' '}
+                {agenda.ultima_execucao ? <><b>{dataHora(agenda.ultima_execucao)}</b> · {agenda.ultimo_resultado}</> : 'ainda não rodou'}
+              </p>
+            </>
+          )}
         </section>
       </div>
     </>

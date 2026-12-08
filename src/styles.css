@@ -550,3 +550,22 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .dia-extrato { display: flex; justify-content: space-between; gap: 8px; }
 .dia-extrato span:last-child { text-transform: none; font-weight: 500; }
 .filtros .segmentos button { padding: 0 2px; }
+
+/* Open Finance — vincular com lançamento feito à mão */
+.sugestao-vinculo { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--receita) 10%, transparent); color: var(--receita); }
+.sugestao-vinculo > span { flex: 1; min-width: 0; color: var(--texto); font-size: 14px; }
+.sugestao-vinculo small { display: block; color: var(--texto-3); font-size: 12.5px; }
+.sugestao-vinculo .btn { height: 34px; padding: 0 12px; font-size: 13.5px; }
+.item-revisao-acoes { flex-wrap: wrap; }
+.lista-vinculo { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.opcao-vinculo { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px;
+  border: 1.5px solid var(--borda); border-radius: 10px; background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer; }
+.opcao-vinculo .nome { flex: 1; min-width: 0; font-weight: 500; }
+.opcao-vinculo .nome small { display: block; color: var(--texto-3); font-size: 12.5px; font-weight: 400; }
+.opcao-vinculo .valor { font-weight: 700; white-space: nowrap; }
+.opcao-vinculo.marcada { border-color: var(--principal); background: color-mix(in srgb, var(--principal) 8%, var(--superficie)); }
+.aviso-banco { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px;
+  border: 0; font: inherit; color: var(--texto); cursor: pointer; }
+.aviso-banco .nome { flex: 1; font-weight: 600; }
+.aviso-banco .nome small { display: block; font-weight: 400; color: var(--texto-3); font-size: 13px; }
